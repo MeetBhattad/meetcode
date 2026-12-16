@@ -72,6 +72,89 @@ const ProblemPage = () => {
   const [mobileView, setMobileView] = useState('problem');
   const editorRef = useRef(null);
 
+    const rightPanelRef = useRef(null);
+  const isResizingOutputRef = useRef(false);
+  const outputDragStartYRef = useRef(0);
+  const outputDragStartHeightRef = useRef(0);
+  const [outputHeight, setOutputHeight] = useState(() => {
+    const saved = localStorage.getItem('meetcode:output-height');
+    if (!saved) return 256;
+    return Math.max(100, Math.min(600, parseInt(saved, 10)));
+  });
+  const outputHeightRef = useRef(outputHeight);
+
+  useEffect(() => { outputHeightRef.current = outputHeight; }, [outputHeight]);
+
+  const startOutputResize = (e) => {
+    e.preventDefault();
+    isResizingOutputRef.current = true;
+    outputDragStartYRef.current = e.clientY;
+    outputDragStartHeightRef.current = outputHeightRef.current;
+    document.body.style.cursor = 'row-resize';
+    document.body.style.userSelect = 'none';
+  };
+
+  useEffect(() => {
+    const handleMouseMove = (e) => {
+      if (!isResizingOutputRef.current) return;
+      const dy = outputDragStartYRef.current - e.clientY;
+      const newHeight = outputDragStartHeightRef.current + dy;
+      const panelHeight = rightPanelRef.current?.getBoundingClientRect().height || 800;
+      const maxHeight = Math.max(100, panelHeight - 220);
+      const clamped = Math.max(100, Math.min(maxHeight, newHeight));
+      setOutputHeight(clamped);
+    };
+    const handleMouseUp = () => {
+      if (!isResizingOutputRef.current) return;
+      isResizingOutputRef.current = false;
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      localStorage.setItem('meetcode:output-height', String(outputHeightRef.current));
+    };
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, []);
+
+    const containerRef = useRef(null);
+  const isDraggingRef = useRef(false);
+  const leftWidthRef = useRef(50);
+  const [leftWidth, setLeftWidth] = useState(() => {
+    const saved = localStorage.getItem('meetcode:split-width');
+    if (!saved) return 50;
+    return Math.max(30, Math.min(70, parseFloat(saved)));
+  });
+
+  // Split pane drag handling
+  useEffect(() => {
+    const handleMouseMove = (e) => {
+      if (!isDraggingRef.current || !containerRef.current) return;
+      const rect = containerRef.current.getBoundingClientRect();
+      const pct = ((e.clientX - rect.left) / rect.width) * 100;
+      const clamped = Math.max(30, Math.min(70, pct));
+      setLeftWidth(clamped);
+      leftWidthRef.current = clamped;
+    };
+    const handleMouseUp = () => {
+      if (!isDraggingRef.current) return;
+      isDraggingRef.current = false;
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      localStorage.setItem('meetcode:split-width', String(leftWidthRef.current));
+    };
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, []);
+
+  useEffect(() => { leftWidthRef.current = leftWidth; }, [leftWidth]);
+
   useEffect(() => { setCurrentProblemId(urlProblemId); }, [urlProblemId]);
 
   useEffect(() => {
@@ -300,37 +383,40 @@ const ProblemPage = () => {
     <div className="h-screen flex flex-col bg-[#07070a] text-white">
 
       {/* ═══════ TOP NAV BAR (full width) ═══════ */}
-      <div className="flex items-center justify-between px-4 py-2 border-b border-white/[0.06] bg-[#0d1117] shrink-0">
+                  <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 py-2 border-b border-white/[0.06] bg-[#0d1117] shrink-0">
         <NavLink
           to={sourceUrl}
-          className="inline-flex items-center gap-1.5 text-[11.5px] text-white/50 hover:text-violet-400 transition-colors truncate min-w-0"
+          className="justify-self-start inline-flex items-center gap-1.5 text-[11.5px] text-white/50 hover:text-violet-400 transition-colors truncate min-w-0"
         >
           <ArrowLeft size={12} className="flex-shrink-0" />
           <span className="truncate">Back to {sourceLabel}</span>
         </NavLink>
-        <div className="flex items-center gap-1 flex-shrink-0 ml-2">
+        <span className="text-[11px] text-white/40 font-mono tabular-nums px-2">
+          {problem.problemNumber ? `#${problem.problemNumber}` : ''}
+        </span>
+        <div className="justify-self-end flex items-center gap-0.5">
           <button
             onClick={() => goToProblem(navigation.prev?._id)}
             disabled={!navigation.prev}
-            className="p-1.5 rounded-md text-white/40 hover:text-white hover:bg-white/[0.06] transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-            title={navigation.prev?.title || 'No previous problem'}
+            className="p-1.5 rounded-md text-white/50 hover:text-white hover:bg-white/[0.06] transition-colors disabled:opacity-25 disabled:cursor-not-allowed"
+            title={navigation.prev?.title
+              ? `Previous: ${navigation.prev.problemNumber ? navigation.prev.problemNumber + '. ' : ''}${navigation.prev.title}`
+              : 'No previous problem'}
           >
-            <ArrowLeft size={13} />
+            <ArrowLeft size={14} />
           </button>
-          <span className="text-[11px] text-white/40 font-mono px-1.5 tabular-nums">
-            {problem.problemNumber ? `#${problem.problemNumber}` : '—'}
-          </span>
           <button
             onClick={() => goToProblem(navigation.next?._id)}
             disabled={!navigation.next}
-            className="p-1.5 rounded-md text-white/40 hover:text-white hover:bg-white/[0.06] transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-            title={navigation.next?.title || 'No next problem'}
+            className="p-1.5 rounded-md text-white/50 hover:text-white hover:bg-white/[0.06] transition-colors disabled:opacity-25 disabled:cursor-not-allowed"
+            title={navigation.next?.title
+              ? `Next: ${navigation.next.problemNumber ? navigation.next.problemNumber + '. ' : ''}${navigation.next.title}`
+              : 'No next problem'}
           >
-            <ArrowRight size={13} />
+            <ArrowRight size={14} />
           </button>
         </div>
       </div>
-
       {/* ═══════ MOBILE VIEW SWITCHER ═══════ */}
       <div className="md:hidden flex border-b border-white/[0.08] bg-[#0d1117] shrink-0">
         <button
@@ -348,10 +434,14 @@ const ProblemPage = () => {
       </div>
 
       {/* ═══════ SPLIT PANELS ═══════ */}
-      <div className="flex flex-1 min-h-0 flex-col md:flex-row">
+            <div
+        ref={containerRef}
+        className="flex flex-1 min-h-0 flex-col md:flex-row"
+        style={{ '--left-width': `${leftWidth}%` }}
+      >
 
         {/* ─── LEFT: PROBLEM PANEL ─── */}
-        <div className={`${mobileView === 'problem' ? 'flex' : 'hidden'} md:flex md:w-1/2 flex-col flex-1 min-h-0 md:border-r border-white/[0.06]`}>
+                <div className={`${mobileView === 'problem' ? 'flex' : 'hidden'} md:flex md:flex-none md:w-[var(--left-width)] flex-col flex-1 min-h-0`}>
 
           {/* Tabs */}
           <div className="flex border-b border-white/[0.06] bg-[#0d1117] overflow-x-auto shrink-0 scrollbar-hide">
@@ -534,8 +624,23 @@ const ProblemPage = () => {
           </div>
         </div>
 
-        {/* ─── RIGHT: EDITOR PANEL ─── */}
-        <div className={`${mobileView === 'code' ? 'flex' : 'hidden'} md:flex md:w-1/2 flex-col flex-1 min-h-0 bg-[#0d1117]`}>
+                {/* Draggable divider */}
+        <div
+          onMouseDown={(e) => {
+            e.preventDefault();
+            isDraggingRef.current = true;
+            document.body.style.cursor = 'col-resize';
+            document.body.style.userSelect = 'none';
+          }}
+          className="hidden md:block w-1 cursor-col-resize bg-white/[0.06] hover:bg-violet-500/60 active:bg-violet-500 transition-colors flex-shrink-0"
+          title="Drag to resize"
+        />
+
+                {/* ─── RIGHT: EDITOR PANEL ─── */}
+        <div
+          ref={rightPanelRef}
+          className={`${mobileView === 'code' ? 'flex' : 'hidden'} md:flex md:flex-1 flex-col flex-1 min-h-0 min-w-0 overflow-hidden bg-[#0d1117]`}
+        >
 
           {/* Toolbar */}
           <div className="flex items-center justify-between px-3 py-1.5 border-b border-white/[0.06] bg-[#0d1117] shrink-0">
@@ -633,9 +738,23 @@ const ProblemPage = () => {
             </button>
           </div>
 
+                    {/* Drag handle — resize output panel */}
+          {showOutput && (
+            <div
+              onMouseDown={startOutputResize}
+              className="h-1.5 cursor-row-resize bg-white/[0.06] hover:bg-violet-500/60 active:bg-violet-500 transition-colors shrink-0 group relative"
+              title="Drag to resize"
+            >
+              <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-[2px] rounded-full bg-white/20 group-hover:bg-white/60 transition-colors" />
+            </div>
+          )}
+
           {/* Output panel */}
           {showOutput && (
-            <div className="h-64 border-t border-white/[0.06] bg-[#0a0c10] flex flex-col shrink-0">
+            <div
+              style={{ height: `${outputHeight}px` }}
+              className="border-t border-white/[0.06] bg-[#0a0c10] flex flex-col shrink-0"
+            >
               <div className="flex border-b border-white/[0.06] bg-[#0d1117] px-2 shrink-0">
                 <button
                   onClick={() => setActiveRightTab('testcase')}

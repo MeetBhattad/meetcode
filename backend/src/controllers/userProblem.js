@@ -113,8 +113,8 @@ const getProblemById = async (req, res) => {
 
     const p = await Problem.findById(id)
       .select(
-        "_id title description difficulty tags visibleTestCases startCode companies editorialResources testHarness"
-      )
+  "_id title problemNumber description difficulty tags visibleTestCases startCode companies editorialResources testHarness"
+)
       .lean();
 
     if (!p) return res.status(404).json({ error: "Problem not found" });

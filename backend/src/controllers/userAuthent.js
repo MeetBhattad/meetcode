@@ -7,6 +7,14 @@ const bcrypt = require("bcrypt");
 const jwt = require('jsonwebtoken');
 const Submission = require("../models/submission")
 
+// Shared cookie options — different for local dev vs production
+const COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: process.env.NODE_ENV === 'production' ? 'None' : 'Lax',
+  maxAge: 60 * 60 * 1000,
+};
+
 const register = async (req,res)=>{
     
     try{
@@ -28,7 +36,7 @@ const register = async (req,res)=>{
         role:user.role,
     }
     
-     res.cookie('token',token,{maxAge: 60*60*1000});
+     res.cookie('token',token,COOKIE_OPTIONS);
      res.status(201).json({
         user:reply,
         message:"Registered Successfully"
@@ -65,7 +73,7 @@ const login = async (req,res)=>{
         }
 
         const token =  jwt.sign({_id:user._id , emailId:emailId, role:user.role},process.env.JWT_KEY,{expiresIn: 60*60});
-        res.cookie('token',token,{maxAge: 60*60*1000});
+        res.cookie('token',token,COOKIE_OPTIONS);
         res.status(201).json({
             user:reply,
             message:"Loggin Successfully"
@@ -93,7 +101,7 @@ const logout = async(req,res)=>{
     //    Token add kar dung Redis ke blockList
     //    Cookies ko clear kar dena.....
 
-    res.cookie("token",null,{expires: new Date(Date.now())});
+    res.cookie("token", null, { ...COOKIE_OPTIONS, expires: new Date(0) });
     res.send("Logged Out Succesfully");
 
     }
@@ -117,7 +125,7 @@ const adminRegister = async(req,res)=>{
     
      const user =  await User.create(req.body);
      const token =  jwt.sign({_id:user._id , emailId:emailId, role:user.role},process.env.JWT_KEY,{expiresIn: 60*60});
-     res.cookie('token',token,{maxAge: 60*60*1000});
+     res.cookie('token',token,COOKIE_OPTIONS);
      res.status(201).send("Admin Registered Successfully");
     }
     catch(err){
@@ -183,7 +191,7 @@ const googleLogin = async (req, res) => {
       { expiresIn: '1h' }
     );
 
-    res.cookie('token', token, { maxAge: 60 * 60 * 1000, httpOnly: true });
+    res.cookie('token', token, COOKIE_OPTIONS);
 
     res.status(200).json({
       user: {
